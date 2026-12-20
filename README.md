@@ -1,3 +1,1 @@
-# HomeAutomaton_ESP32_Szakdolgozat_2026.
-# HomeAutomaton_ESP32_Szakdolgozat_2026.
 # HomeAutomaton_ESP32_Szakdolgozat_2026
