@@ -1,1 +1,1 @@
-# HomeAutomaton_ESP32_Szakdolgozat_2026
+#Firmware a szakdolgozathoz.
