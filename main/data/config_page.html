@@ -1,0 +1,298 @@
+<!DOCTYPE HTML>
+<html lang="en">
+<!--
+  Filled in with snprintf by fill_config_page() (HTTP_server.cpp). Placeholders in order:
+  window state, desired temperature (twice), automatic mode.
+  No other percent signs allowed, use \u0025 in JavaScript.
+-->
+<head>
+    <title>HomeAutomaton</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:,">
+    <style>
+        /* Adwaita Sans, served by the device */
+        @font-face { font-family: "Adwaita Sans Web"; src: url("/AdwaitaSans.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+        body { margin: 0; background: #242424; color: #fff; font-family: "Adwaita Sans Web", "Adwaita Sans", sans-serif; }
+        input, select, button { font-family: inherit; }
+        h1, h2 { font-weight: 600; }
+        h1 { font-size: 1.4rem; margin: 0; }
+        h2 { font-size: 1.1rem; margin: 0 0 10px; color: #bba96d; }
+        .topnav { background: #0f0f0f; border-radius: 20px; margin: 16px auto 0; padding: 14px; max-width: 1008px;
+                  text-align: center; box-shadow: 2px 2px 12px 1px rgba(140,140,140,.46); }
+        .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; align-items: flex-start;
+                padding: 16px; max-width: 1072px; margin: 0 auto; box-sizing: border-box; }
+        .col { flex: 1 1 340px; max-width: 520px; display: flex; flex-direction: column; gap: 16px; }
+        .card { background: #0f0f0f; border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; }
+        .row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #1f1f1f; }
+        .row:last-of-type { border-bottom: none; }
+        .row span:first-child { color: #aaa; }
+        .alert { color: #e0a040; margin-top: 8px; }
+        .small { color: #aaa; font-size: .85rem; margin: 8px 0 0; }
+        label { margin: 10px 0 4px; color: #aaa; }
+        input[type=text], input[type=password], input[type=number], select {
+            padding: 8px; background: #1f1f1f; color: #fff; border: 1px solid #444; border-radius: 8px; font-size: 1rem; }
+        .line { display: flex; gap: 8px; }
+        .line select { flex: 1; min-width: 0; }
+        button, input[type=submit] { background: #1f1f1f; color: #fff; border: 2px solid #444; border-radius: 12px;
+            padding: 8px 14px; font-size: 1rem; cursor: pointer; }
+        button:hover, input[type=submit]:hover { border-color: #bba96d; }
+        .actions { margin-top: 12px; display: flex; align-items: center; gap: 10px; }
+        .msg { color: #bba96d; }
+        .window-buttons { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; }
+        .window-buttons button { touch-action: none; user-select: none; }
+        .slider { accent-color: #bba96d; }
+        .radios { margin-top: 8px; }
+        .radios label { display: inline; margin: 0 12px 0 4px; color: #fff; }
+        #windowstate { color: #bba96d; }
+    </style>
+</head>
+
+<body onload="setModeOnLoad()">
+    <div class="topnav"><h1>HomeAutomaton</h1></div>
+    <div class="wrap">
+        <!-- Left: live data and window control -->
+        <div class="col">
+            <div class="card">
+                <h2>Room</h2>
+                <div class="row"><span>Temperature</span><span id="rt">–</span></div>
+                <div class="row"><span>Humidity</span><span id="rh">–</span></div>
+                <div class="row"><span>CO₂</span><span id="rc">–</span></div>
+            </div>
+            <div class="card">
+                <h2>Weather</h2>
+                <div class="row"><span>Conditions</span><span id="wc">–</span></div>
+                <div class="row"><span>Temperature</span><span id="wt">–</span></div>
+                <div class="row"><span>Humidity</span><span id="wh">–</span></div>
+                <div class="row"><span>Pressure</span><span id="wp">–</span></div>
+                <div class="row"><span>Wind</span><span id="ww">–</span></div>
+                <div id="walerts"></div>
+                <p class="small" id="wage"></p>
+            </div>
+            <form id="modeForm" class="card">
+                <h2>Window</h2>
+                <div class="row"><span>State</span><span id="windowstate">%s</span></div>
+                <div class="row"><span>Mode now</span><span id="modenow">–</span></div>
+                <div class="window-buttons">
+                    <button type="button" onclick="windowCommand('close')">« Close</button>
+                    <button type="button" id="jogclose">▼ Hold</button>
+                    <button type="button" onclick="windowCommand('stop')">■ Stop</button>
+                    <button type="button" id="jogopen">▲ Hold</button>
+                    <button type="button" onclick="windowCommand('open')">Open »</button>
+                </div>
+                <p class="small">Any window button switches automatic mode off.</p>
+                <label for="temp">Desired temperature: <span id="tempvalue">%d</span> °C</label>
+                <input type="range" min="10" max="30" value="%d" id="temp" class="slider" disabled>
+                <div class="radios">
+                    <input type="radio" id="auto" name="choosemode" value="auto" onclick="toggleAutoManual()"><label for="auto">Automatic</label>
+                    <input type="radio" id="manual" name="choosemode" value="manual" onclick="toggleAutoManual()"><label for="manual">Manual</label>
+                </div>
+                <div class="actions"><input type="submit" value="Save mode"><span class="msg" id="modemsg"></span></div>
+            </form>
+        </div>
+
+        <!-- Right: configuration -->
+        <div class="col">
+            <form id="wifiForm" class="card">
+                <h2>Wi-Fi</h2>
+                <label for="ssidsel">Network</label>
+                <div class="line">
+                    <select id="ssidsel"></select>
+                    <button type="button" id="rescan">Rescan</button>
+                </div>
+                <label for="ssid" class="other" hidden>Network name (SSID)</label>
+                <input type="text" id="ssid" class="other" autocomplete="off" hidden>
+                <label for="password">Password</label>
+                <input type="password" id="password" required>
+                <div class="actions"><input type="submit" value="Connect"><span class="msg" id="wifimsg"></span></div>
+                <p class="small">The device switches to the new network right away.
+                    If it can't connect, its setup hotspot appears again.</p>
+            </form>
+            <form id="apiForm" class="card">
+                <h2>OpenWeatherMap</h2>
+                <label for="apikey">API key</label>
+                <input type="text" id="apikey" autocomplete="off" required>
+                <div class="actions"><input type="submit" value="Save"><span class="msg" id="apimsg"></span></div>
+            </form>
+            <form id="coordinatesForm" class="card">
+                <h2>Location</h2>
+                <label for="lat">Latitude</label>
+                <input type="number" min="-90" max="90" step="0.01" id="lat" required>
+                <label for="lon">Longitude</label>
+                <input type="number" min="-180" max="180" step="0.01" id="lon" required>
+                <div class="actions"><input type="submit" value="Save"><span class="msg" id="coordmsg"></span></div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        var $ = function (id) { return document.getElementById(id); };
+        var tempslider = $("temp");
+        var checked = document.getElementsByName("choosemode");
+        // filled in by snprintf
+        var auto = %s;
+        var PCT = "\u0025";
+
+        // object -> form data
+        function encode(data) {
+            return Object.keys(data).map(function (k) {
+                return encodeURIComponent(k) + "=" + encodeURIComponent(data[k]);
+            }).join("&");
+        }
+        function post(url, data) {
+            return fetch(url, { method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: encode(data) })
+                .then(function (r) { if (!r.ok) throw r.status; return r.text(); });
+        }
+        function getJson(url) {
+            return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw r.status; return r.json(); });
+        }
+        // Send a form, show Saved / Failed next to the button
+        function hookForm(formId, msgId, url, getData) {
+            $(formId).addEventListener("submit", function (e) {
+                e.preventDefault();
+                var msg = $(msgId);
+                msg.textContent = "Saving…";
+                post(url, getData()).then(function () { msg.textContent = "Saved"; })
+                    .catch(function () { msg.textContent = "Failed"; });
+            });
+        }
+
+        /* ---------- Mode and window ---------- */
+        function showMode(isAuto) {
+            checked[0].checked = isAuto;
+            checked[1].checked = !isAuto;
+            tempslider.disabled = !isAuto;
+        }
+        function setModeOnLoad() { showMode(auto == true); }
+        function toggleAutoManual() { tempslider.disabled = !checked[0].checked; }
+
+        hookForm("modeForm", "modemsg", "/SubmitMode", function () {
+            return { choosemode: document.querySelector('input[name="choosemode"]:checked').value,
+                     temp: tempslider.value };
+        });
+
+        // Window buttons, the reply is the new state
+        function windowCommand(cmd) {
+            post("/Window", { cmd: cmd }).then(function (state) {
+                $("windowstate").textContent = state;
+                showMode(false);   // manual commands turn auto off
+            }).catch(function (e) { console.error("Window command failed:", e); });
+        }
+        // Hold-to-move: repeat every 300 ms. The device stops 1 s after the last one,
+        // so a dropped connection can't leave the motor running.
+        function holdButton(id, cmd) {
+            var button = $(id), timer = null;
+            function start(e) { e.preventDefault(); if (timer) return; windowCommand(cmd);
+                                timer = setInterval(function () { windowCommand(cmd); }, 300); }
+            function stop() { if (!timer) return; clearInterval(timer); timer = null; windowCommand("stop"); }
+            button.addEventListener("pointerdown", start);
+            ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) { button.addEventListener(ev, stop); });
+        }
+        holdButton("jogopen", "jog_open");
+        holdButton("jogclose", "jog_close");
+
+        $("tempvalue").textContent = tempslider.value;
+        tempslider.addEventListener("input", function () { $("tempvalue").textContent = this.value; });
+
+        /* ---------- Live data, every 5 s ---------- */
+        function conditions(ids) {
+            if (!ids || !ids.length) return "–";
+            return ids.map(function (id) {
+                var g = Math.floor(id / 100);
+                if (g == 2) return "Thunderstorm";
+                if (g == 3) return "Drizzle";
+                if (g == 5) return "Rain";
+                if (g == 6) return "Snow";
+                if (g == 7) return id == 781 ? "Tornado" : "Fog / mist";
+                if (id == 800) return "Clear";
+                return id == 801 ? "Few clouds" : "Cloudy";
+            }).join(", ");
+        }
+        function refresh() {
+            getJson("/Status").then(function (s) {
+                var room = s.room, w = s.weather;
+                var hasRoom = room.co2 > 0;   // 0 until the first reading
+                $("rt").textContent = hasRoom ? room.temp.toFixed(1) + " °C" : "–";
+                $("rh").textContent = hasRoom ? room.hum.toFixed(0) + " " + PCT : "–";
+                $("rc").textContent = hasRoom ? room.co2 + " ppm" : "–";
+
+                var hasWeather = w.age >= 0;
+                $("wc").textContent = hasWeather ? conditions(w.ids) : "–";
+                $("wt").textContent = hasWeather ? w.temp.toFixed(1) + " °C" : "–";
+                $("wh").textContent = hasWeather ? w.hum + " " + PCT : "–";
+                $("wp").textContent = hasWeather ? w.pressure + " hPa" : "–";
+                $("ww").textContent = hasWeather ? (w.wind * 3.6).toFixed(1) + " km/h" : "–";
+                $("wage").textContent = hasWeather ? "Updated " + Math.round(w.age / 60) + " min ago" : "No weather data yet";
+                var box = $("walerts");
+                box.textContent = "";
+                w.alerts.forEach(function (a) {   // textContent, so no HTML injection
+                    var d = document.createElement("div");
+                    d.className = "alert";
+                    d.textContent = "⚠ " + a.event + (a.desc ? ": " + a.desc : "");
+                    box.appendChild(d);
+                });
+
+                $("windowstate").textContent = s.window;
+                $("modenow").textContent = s.auto ? "Automatic, " + s.desired + " °C" : "Manual";
+            }).catch(function () { $("modenow").textContent = "device not reachable"; });
+        }
+        refresh();
+        setInterval(refresh, 5000);
+
+        /* ---------- Wi-Fi list ---------- */
+        var sel = $("ssidsel");
+        function bars(rssi) { return rssi > -55 ? "▂▄▆█" : rssi > -67 ? "▂▄▆" : rssi > -75 ? "▂▄" : "▂"; }
+        function addOption(value, text, disabled) {
+            var o = document.createElement("option");   // textContent, so no HTML injection
+            o.value = value; o.textContent = text; o.disabled = !!disabled;
+            sel.appendChild(o);
+            return o;
+        }
+        function onSelect() {
+            var other = sel.value == "__other";
+            document.querySelectorAll(".other").forEach(function (el) { el.hidden = !other; });
+            $("ssid").required = other;
+        }
+        function scan() {
+            sel.textContent = "";
+            addOption("", "Scanning…", true).selected = true;
+            $("rescan").disabled = true;
+            getJson("/WifiScan").then(function (d) {
+                sel.textContent = "";
+                d.networks.forEach(function (n) {
+                    var text = n.ssid + "  " + bars(n.rssi) + (n.ssid == d.connected ? "  (connected)" : "")
+                             + (n.ok ? "" : "  (not supported)");
+                    var o = addOption(n.ssid, text, !n.ok);
+                    if (n.ssid == d.connected) o.selected = true;
+                });
+                if (!d.networks.length) addOption("", "No networks found", true).selected = true;
+            }).catch(function () {
+                sel.textContent = "";
+                addOption("", "Scan failed, press Rescan", true).selected = true;
+            }).then(function () {
+                addOption("__other", "Other / hidden network…");
+                $("rescan").disabled = false;
+                onSelect();
+            });
+        }
+        sel.addEventListener("change", onSelect);
+        $("rescan").addEventListener("click", scan);
+        scan();
+
+        $("wifiForm").addEventListener("submit", function (e) {
+            e.preventDefault();
+            var ssid = sel.value == "__other" ? $("ssid").value : sel.value, msg = $("wifimsg");
+            if (!ssid) { msg.textContent = "Choose a network"; return; }
+            msg.textContent = "Connecting…";
+            post("/SubmitWiFi", { ssid: ssid, password: $("password").value })
+                .then(function () { msg.textContent = "Saved, reconnecting"; })
+                .catch(function () { msg.textContent = "Failed"; });
+        });
+        hookForm("apiForm", "apimsg", "/SubmitAPI", function () { return { apikey: $("apikey").value }; });
+        hookForm("coordinatesForm", "coordmsg", "/SubmitCoordinates", function () {
+            return { lat: $("lat").value, lon: $("lon").value };
+        });
+    </script>
+</body>
+</html>

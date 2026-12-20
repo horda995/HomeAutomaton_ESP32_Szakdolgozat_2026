@@ -1,0 +1,27 @@
+.pio
+.vscode
+.vscode/.browse.c_cpp.db*
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/ipch
+.cache
+.claude
+*.key
+build/
+managed_components/
+sdkconfig.old
+main/include/credentials.h
+main/include/keep_alive.h.old
+main/include/wss_server_example.h.old
+main/include/README
+lib/README
+src/config_page.cpp.old
+src/keep_alive.cpp.old
+src/wss_server_example.cpp.old
+ESP
+helplist.txt
+main/data/index.html
+main/data/test.html
+
+# Private key of the config page HTTPS certificate
+main/certs/prvtkey.pem
